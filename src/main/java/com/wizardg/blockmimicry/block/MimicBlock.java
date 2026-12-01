@@ -1,5 +1,6 @@
 package com.wizardg.blockmimicry.block;
 
+import com.wizardg.blockmimicry.MimicConfig;
 import com.wizardg.blockmimicry.block.entity.MimicBlockEntity;
 
 import com.mojang.serialization.MapCodec;
@@ -125,7 +126,7 @@ public class MimicBlock extends BaseEntityBlock {
         BlockState m = item.getBlock().getStateForPlacement(ctx);
         // Only the look matters, so a block that couldn't be placed there for real uses its default
         if (m == null) m = item.getBlock().defaultBlockState();
-        if (!canMimic(m)) return false;
+        if (!canMimic(m) || !MimicConfig.isAllowed(m)) return false;
         if (m.hasProperty(BlockStateProperties.WATERLOGGED)) m = m.setValue(BlockStateProperties.WATERLOGGED, false);
         // Placement context computes connections for the spot beside us. Something that couldn't survive here keeps its placement shape.
         BlockState shaped = m;
