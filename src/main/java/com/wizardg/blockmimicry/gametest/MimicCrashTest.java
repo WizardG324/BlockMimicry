@@ -33,6 +33,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -70,7 +71,7 @@ public class MimicCrashTest {
     static void register(RegisterGameTestsEvent event) {
         if (!GameTestHooks.isGametestEnabled()) return;
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(id("default"));
-        event.registerTest(id("all_blocks"), new FunctionGameTestInstance(ALL_BLOCKS.getKey(),
+        event.registerTest(id("all_blocks"), new FunctionGameTestInstance(ALL_BLOCKS.key(),
                 new TestData<>(env, id("empty"), 100, 0, true)));
     }
 
@@ -148,23 +149,23 @@ public class MimicCrashTest {
         s.getCollisionShape(level, pos, ctx);
         s.getVisualShape(level, pos, ctx);
         s.getBlockSupportShape(level, pos);
-        s.getSoundType(level, pos, player);
+        s.getSounds(level, pos, player);
         s.getFriction(level, pos, player);
         s.isLadder(level, pos, player);
         s.getLightEmission(level, pos);
         s.isRedstoneConductor(level, pos);
         s.isSuffocating(level, pos);
-        s.isViewBlocking(level, pos);
+        s.isViewBlocking(level, pos, new AABB(pos));
         s.getMapColor(level, pos);
         s.getDestroyProgress(player, level, pos);
         for (Direction d : Direction.values()) {
             s.getSignal(level, pos, d);
             s.getDirectSignal(level, pos, d);
-            s.canRedstoneConnectTo(level, pos, d);
+            s.shouldRedstoneWireConnectTo(level, pos, d);
             s.isFaceSturdy(level, pos, d);
             s.getAppearance(level, pos, d, null, null);
         }
-        s.getBlock().updateEntityMovementAfterFallOn(level, player);
+        s.getBounceRestitution(level, pos, player);
         s.getExplosionResistance(level, pos, new ServerExplosion(level, null, null, null, Vec3.atCenterOf(pos), 1, false,
                 Explosion.BlockInteraction.KEEP));
         // Walk speed and jump height go through EntityMixin: move the player standing on the mimic, then jump.

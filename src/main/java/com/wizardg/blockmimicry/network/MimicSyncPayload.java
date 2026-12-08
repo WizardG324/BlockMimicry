@@ -20,7 +20,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 @EventBusSubscriber(modid = BlockMimicry.MODID)
 public record MimicSyncPayload(BlockPos pos, BlockState state, Optional<BlockState> mimic) implements CustomPacketPayload {
     public static final Type<MimicSyncPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(BlockMimicry.MODID, "mimic_sync"));
-    private static final StreamCodec<RegistryFriendlyByteBuf, BlockState> STATE = ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY).cast();
+    private static final StreamCodec<RegistryFriendlyByteBuf, BlockState> STATE = Block.BLOCK_STATE_REGISTRY_STREAM_CODEC.cast();
     public static final StreamCodec<RegistryFriendlyByteBuf, MimicSyncPayload> CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, MimicSyncPayload::pos,
             STATE, MimicSyncPayload::state,

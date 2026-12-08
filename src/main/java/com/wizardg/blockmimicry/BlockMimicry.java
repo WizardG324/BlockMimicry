@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 import com.wizardg.blockmimicry.gametest.MimicCrashTest;
 import com.wizardg.blockmimicry.item.MimicBlockItem;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
@@ -28,7 +28,7 @@ public class BlockMimicry {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
 
     public static final DeferredBlock<MimicBlock> MIMIC_BLOCK = BLOCKS.registerBlock("mimic_block", MimicBlock::new,
-            p -> p.mapColor(MapColor.WOOD).strength(1.5f).sound(SoundType.WOOD));
+            p -> p.mapColor(MapColor.WOOD).strength(1.5f).sound(BlockSoundSets.WOOD));
     public static final DeferredItem<MimicBlockItem> MIMIC_BLOCK_ITEM = ITEMS.registerItem("mimic_block",
             props -> new MimicBlockItem(MIMIC_BLOCK.get(), props), props -> props.useBlockDescriptionPrefix());
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MimicBlockEntity>> MIMIC_BLOCK_ENTITY =
@@ -42,7 +42,7 @@ public class BlockMimicry {
             .build());
 
     public BlockMimicry(IEventBus modEventBus, ModContainer modContainer) {
-        modContainer.registerConfig(ModConfig.Type.SERVER, MimicConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.SYNCED, MimicConfig.SPEC);
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);

@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.148'
+    id 'net.neoforged.moddev' version '2.0.150'
     id 'idea'
 }
 
@@ -11,6 +11,9 @@ tasks.named('wrapper', Wrapper).configure {
 
 version = "${minecraft_version}-${mod_version}" // jar: blockmimicry-<mc>-<mod>.jar; mods.toml keeps plain mod_version
 group = mod_group_id
+
+// Compat plugins need Jade/JEI on the classpath. Skipped until those mods update
+sourceSets.main.java.exclude('com/wizardg/blockmimicry/compat/**')
 
 sourceSets.main.resources {
     srcDir('src/generated/resources')
@@ -76,13 +79,7 @@ configurations {
 }
 
 dependencies {
-    // Jade
-    compileOnly 'curse.maven:jade-324717:9156414'
-    localRuntime 'curse.maven:jade-324717:9156414'
-
-    // JEI
-    compileOnly 'curse.maven:jei-238222:9384706'
-    localRuntime 'curse.maven:jei-238222:9384706'
+    // Jade and JEI compat is left out until they update to 26.4 (see the compat exclude at the top)
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

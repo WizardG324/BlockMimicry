@@ -1,25 +1,26 @@
 package com.wizardg.blockmimicry.datagen;
 
 import com.wizardg.blockmimicry.BlockMimicry;
-import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.ModelProvider;
 import net.minecraft.core.Holder;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.data.loot.LootTableProvider;
+import net.minecraft.data.loot.LootTableSubProvider;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.api.distmarker.Dist;
@@ -29,24 +30,27 @@ import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.data.BlockTagsProvider;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 
 @EventBusSubscriber(modid = BlockMimicry.MODID, value = Dist.CLIENT) // datagen uses client model classes
 public class ModDataGen {
     @SubscribeEvent
     static void gather(GatherDataEvent.Client event) {
-        PackOutput out = event.getGenerator().getPackOutput();
-        CompletableFuture<HolderLookup.Provider> lookup = event.getLookupProvider();
-        event.getGenerator().addProvider(true, new Models(out));
-        event.getGenerator().addProvider(true, new Lang(out));
-        event.getGenerator().addProvider(true, new BlockTagsProvider(out, lookup, BlockMimicry.MODID) {
+        event.createProvider(Models::new);
+        event.createProvider(Lang::new);
+        event.createProvider((out, lookup) -> new BlockTagsProvider(out, lookup, BlockMimicry.MODID) {
             @Override
             protected void addTags(HolderLookup.Provider registries) {
-                tag(BlockTags.MINEABLE_WITH_AXE).add(BlockMimicry.MIMIC_BLOCK.get());
+                tag(BlockTags.MINEABLE_WITH_AXE).add(BlockMimicry.MIMIC_BLOCK.key());
             }
         });
-        event.getGenerator().addProvider(true, new LootTableProvider(out, Set.of(),
-                List.of(new LootTableProvider.SubProviderEntry(Loot::new, LootContextParamSets.BLOCK)), lookup));
-        event.getGenerator().addProvider(true, new Recipes.Runner(out, lookup));
+    }
+
+    // Loot tables and recipes are datapack registry entries since 26.4
+    @SubscribeEvent
+    static void gatherEntries(GatherDataRegistryEntriesEvent event) {
+        event.lootTable(new LootTableProvider.SubProviderEntry(Loot::new, LootContextParamSets.BLOCK))
+                .recipe(Recipes::new);
     }
 
     static class Models extends ModelProvider {
@@ -87,8 +91,8 @@ public class ModDataGen {
     }
 
     static class Loot extends BlockLootSubProvider {
-        Loot(HolderLookup.Provider registries) {
-            super(Set.of(), FeatureFlags.REGISTRY.allFlags(), registries);
+        Loot(LootTableSubProvider.Context context) {
+            super(Set.of(), FeatureFlags.REGISTRY.allFlags(), context);
         }
 
         @Override
@@ -103,8 +107,8 @@ public class ModDataGen {
     }
 
     static class Recipes extends RecipeProvider {
-        Recipes(HolderLookup.Provider registries, RecipeOutput output) {
-            super(registries, output);
+        Recipes(BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements) {
+            super(recipes, advancements);
         }
 
         @Override
@@ -118,22 +122,6 @@ public class ModDataGen {
                     .define('W', tag(ItemTags.WOOL))
                     .unlockedBy("has_wool", has(ItemTags.WOOL))
                     .save(output);
-        }
-
-        static class Runner extends RecipeProvider.Runner {
-            Runner(PackOutput out, CompletableFuture<HolderLookup.Provider> lookup) {
-                super(out, lookup);
-            }
-
-            @Override
-            protected RecipeProvider createRecipeProvider(HolderLookup.Provider registries, RecipeOutput output) {
-                return new Recipes(registries, output);
-            }
-
-            @Override
-            public String getName() {
-                return BlockMimicry.MODID + " recipes";
-            }
         }
     }
 }

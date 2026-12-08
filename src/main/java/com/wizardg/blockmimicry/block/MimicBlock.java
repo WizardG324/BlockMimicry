@@ -3,11 +3,13 @@ package com.wizardg.blockmimicry.block;
 import com.wizardg.blockmimicry.MimicConfig;
 import com.wizardg.blockmimicry.block.entity.MimicBlockEntity;
 
-import com.mojang.serialization.MapCodec;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Prediction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -25,7 +27,7 @@ import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -46,7 +48,6 @@ import org.jspecify.annotations.Nullable;
  * sneak right-click with an empty hand to take it back. The block also gets returned whenever the block is broken
  */
 public class MimicBlock extends BaseEntityBlock {
-    public static final MapCodec<MimicBlock> CODEC = simpleCodec(MimicBlock::new);
     // Occlusion, and light blocking are cached per block state, not per position, so they have to come from a state property
     public static final BooleanProperty SOLID = BooleanProperty.create("solid");
 
@@ -60,9 +61,9 @@ public class MimicBlock extends BaseEntityBlock {
                     BlockState m = mimic(level, pos);
                     return m != null && m.isSuffocating(level, pos);
                 })
-                .isViewBlocking((s, level, pos) -> {
+                .isViewBlocking((s, level, pos, box) -> {
                     BlockState m = mimic(level, pos);
-                    return m != null && m.isViewBlocking(level, pos);
+                    return m != null && m.isViewBlocking(level, pos, box);
                 }));
         registerDefaultState(stateDefinition.any().setValue(SOLID, false));
     }
@@ -94,11 +95,6 @@ public class MimicBlock extends BaseEntityBlock {
     public static boolean canMimic(BlockState m) {
         return !m.isAir() && !(m.getBlock() instanceof MimicBlock) && !m.hasBlockEntity()
                 && m.getRenderShape() == RenderShape.MODEL;
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -138,8 +134,8 @@ public class MimicBlock extends BaseEntityBlock {
         if (!level.isClientSide()) {
             m = pairTallHalves(m, level, pos);
             be.setMimic(m);
-            SoundType sound = m.getSoundType(level, pos, player);
-            level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8f);
+            BlockSoundSet sound = m.getSounds(level, pos, player);
+            sound.placeSound().ifPresent(s -> level.playSound(null, pos, s.value(), SoundSource.BLOCKS, (sound.volume() + 1) / 2, sound.pitch() * 0.8f));
             stack.consume(1, player);
         }
         return true;
@@ -183,7 +179,7 @@ public class MimicBlock extends BaseEntityBlock {
         if (!level.isClientSide()) {
             BlockState old = be.getMimic();
             be.setMimic(null);
-            if (!player.hasInfiniteMaterials()) player.getInventory().placeItemBackInInventory(new ItemStack(old.getBlock()));
+            if (!player.hasInfiniteMaterials()) player.getInventory().placeItemBackInInventory(new ItemStack(old.getBlock()), Prediction.SERVER_ONLY);
         }
         return InteractionResult.SUCCESS;
     }
@@ -261,9 +257,9 @@ public class MimicBlock extends BaseEntityBlock {
     // --------- feel
 
     @Override
-    public SoundType getSoundType(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
+    public Optional<ResourceKey<BlockSoundSet>> getSounds(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
         BlockState m = mimic(level, pos);
-        return m != null ? m.getSoundType(level, pos, entity) : super.getSoundType(state, level, pos, entity);
+        return m != null ? m.getSoundsKey(level, pos, entity) : super.getSounds(state, level, pos, entity);
     }
 
     @Override
@@ -284,11 +280,10 @@ public class MimicBlock extends BaseEntityBlock {
     // mimic block with a real one and lose the stored block. The copy is about looks, while keeping the plain-block behavior.
 
     @Override
-    public void updateEntityMovementAfterFallOn(BlockGetter level, Entity entity) {
-        // Slime bounce / bed bounce, Entity.move asks the block at getOnPosLegacy()
-        BlockState m = mimic(level, entity.getOnPosLegacy());
-        if (m != null) m.getBlock().updateEntityMovementAfterFallOn(level, entity);
-        else super.updateEntityMovementAfterFallOn(level, entity);
+    public float getBounceRestitution(Level level, BlockPos pos, BlockState state, Entity entity) {
+        // Slime and bed bounce
+        BlockState m = mimic(level, pos);
+        return m != null ? m.getBounceRestitution(level, pos, entity) : super.getBounceRestitution(level, pos, state, entity);
     }
 
     // --------- light and redstone
@@ -310,9 +305,9 @@ public class MimicBlock extends BaseEntityBlock {
     }
 
     @Override
-    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
+    protected boolean shouldRedstoneWireConnectTo(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
         BlockState m = mimic(level, pos);
-        return m != null && m.canRedstoneConnectTo(level, pos, direction);
+        return m != null && m.shouldRedstoneWireConnectTo(level, pos, direction);
     }
 
     @Override
